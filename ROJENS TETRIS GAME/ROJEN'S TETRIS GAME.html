@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rojen's Tetris Game</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #0a0a0f;
+            color: #fff;
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background:
+                radial-gradient(ellipse at 20% 50%, rgba(0,255,255,0.03) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 50%, rgba(255,0,255,0.03) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 0%, rgba(0,100,255,0.05) 0%, transparent 50%);
+            z-index: -1;
+        }
+
+        #gameContainer {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+            perspective: 1000px;
+        }
+
+        .side-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            min-width: 160px;
+        }
+
+        .panel-box {
+            background: rgba(10,10,20,0.8);
+            border: 1px solid rgba(0,255,255,0.15);
+            border-radius: 12px;
+            padding: 15px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 15px rgba(0,255,255,0.05), inset 0 0 15px rgba(0,0,0,0.5);
+        }
+
+        .panel-box h3 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: rgba(0,255,255,0.6);
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .panel-box .value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 24px;
+            font-weight: 900;
+            text-align: center;
+            color: #fff;
+            text-shadow: 0 0 10px rgba(0,255,255,0.5);
+        }
+
+        .mini-canvas { display: block; margin: 0 auto; }
+
+        #gameCanvas {
+            border: 2px solid rgba(0,255,255,0.2);
+            border-radius: 8px;
+            box-shadow: 0 0 30px rgba(0,255,255,0.1), 0 0 60px rgba(0,255,255,0.05), inset 0 0 30px rgba(0,0,0,0.5);
+        }
+
+        .controls-box { font-size: 12px; line-height: 1.8; }
+
+        .controls-box .key {
+            display: inline-block;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 4px;
+            padding: 1px 8px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 10px;
+            margin-right: 5px;
+        }
+
+        /* Müzik kontrol */
+        .music-box { display: flex; flex-direction: column; gap: 8px; }
+        .music-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+        .music-title {
+            font-size: 10px; color: rgba(255,255,255,0.7);
+            text-align: center; line-height: 1.3; font-style: italic;
+            word-break: break-all;
+        }
+        .music-btn {
+            background: none; border: 1px solid rgba(0,255,255,0.3);
+            color: #0ff; border-radius: 6px; padding: 5px 8px;
+            cursor: pointer; font-family: 'Orbitron', sans-serif;
+            font-size: 9px; letter-spacing: 1px;
+            transition: all 0.3s ease; flex: 1; text-align: center;
+            min-width: 60px;
+        }
+        .music-btn:hover { background: rgba(0,255,255,0.1); box-shadow: 0 0 10px rgba(0,255,255,0.2); }
+        .music-btn.active { background: rgba(0,255,255,0.15); border-color: #0ff; box-shadow: 0 0 12px rgba(0,255,255,0.3); }
+
+        .volume-slider {
+            -webkit-appearance: none; appearance: none;
+            width: 100%; height: 4px; border-radius: 2px;
+            background: rgba(255,255,255,0.15); outline: none; margin-top: 4px;
+        }
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none;
+            width: 14px; height: 14px; border-radius: 50%;
+            background: #0ff; cursor: pointer;
+            box-shadow: 0 0 8px rgba(0,255,255,0.5);
+        }
+        .volume-slider::-moz-range-thumb {
+            width: 14px; height: 14px; border-radius: 50%;
+            background: #0ff; cursor: pointer; border: none;
+            box-shadow: 0 0 8px rgba(0,255,255,0.5);
+        }
+        .volume-label {
+            font-size: 9px; color: rgba(255,255,255,0.4);
+            display: flex; justify-content: space-between; margin-top: 2px;
+        }
+
+        .eq-bars {
+            display: flex; align-items: flex-end;
+            justify-content: center; gap: 2px;
+            height: 16px; margin-top: 4px;
+        }
+        .eq-bar {
+            width: 3px; background: #0ff; border-radius: 1px;
+            animation: none; height: 3px; opacity: 0.3;
+            box-shadow: 0 0 4px rgba(0,255,255,0.4);
+        }
+        .eq-bars.playing .eq-bar { opacity: 1; }
+        .eq-bars.playing .eq-bar:nth-child(1) { animation: eqBounce 0.8s ease-in-out infinite; }
+        .eq-bars.playing .eq-bar:nth-child(2) { animation: eqBounce 0.6s ease-in-out infinite 0.1s; }
+        .eq-bars.playing .eq-bar:nth-child(3) { animation: eqBounce 0.7s ease-in-out infinite 0.2s; }
+        .eq-bars.playing .eq-bar:nth-child(4) { animation: eqBounce 0.5s ease-in-out infinite 0.05s; }
+        .eq-bars.playing .eq-bar:nth-child(5) { animation: eqBounce 0.9s ease-in-out infinite 0.15s; }
+        .eq-bars.playing .eq-bar:nth-child(6) { animation: eqBounce 0.65s ease-in-out infinite 0.25s; }
+        .eq-bars.playing .eq-bar:nth-child(7) { animation: eqBounce 0.75s ease-in-out infinite 0.1s; }
+        @keyframes eqBounce { 0%,100% { height: 3px; } 50% { height: 14px; } }
+
+        /* Menü butonu */
+        .menu-return-btn {
+            background: none;
+            border: 1px solid rgba(255,100,100,0.3);
+            color: rgba(255,100,100,0.7);
+            border-radius: 6px;
+            padding: 6px 10px;
+            cursor: pointer;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9px;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+            text-align: center;
+            width: 100%;
+        }
+        .menu-return-btn:hover {
+            background: rgba(255,100,100,0.1);
+            border-color: rgba(255,100,100,0.6);
+            color: #ff6464;
+            box-shadow: 0 0 12px rgba(255,100,100,0.2);
+        }
+
+        /* Menüye dönüş onay ekranı */
+        #menuConfirmOverlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 150;
+            backdrop-filter: blur(8px);
+        }
+        #menuConfirmOverlay.active { display: flex; }
+
+        .confirm-content {
+            text-align: center;
+            animation: fadeInUp 0.3s ease-out;
+            background: rgba(10,10,30,0.95);
+            border: 1px solid rgba(0,255,255,0.2);
+            border-radius: 16px;
+            padding: 40px 50px;
+            box-shadow: 0 0 40px rgba(0,255,255,0.1);
+        }
+        .confirm-content h2 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 22px;
+            color: #0ff;
+            margin-bottom: 8px;
+            letter-spacing: 3px;
+        }
+        .confirm-content p {
+            font-size: 16px;
+            color: rgba(255,255,255,0.6);
+            margin-bottom: 25px;
+        }
+        .confirm-content .confirm-score {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14px;
+            color: rgba(255,255,255,0.4);
+            margin-bottom: 25px;
+        }
+        .confirm-content .confirm-score span {
+            color: #0ff;
+            font-size: 18px;
+            font-weight: 700;
+        }
+        .confirm-btns { display: flex; gap: 12px; justify-content: center; }
+        .confirm-btn {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 12px 30px;
+            border-radius: 50px;
+            cursor: pointer;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            transition: all 0.3s ease;
+        }
+        .confirm-btn.yes {
+            background: transparent;
+            color: #ff6464;
+            border: 2px solid #ff6464;
+        }
+        .confirm-btn.yes:hover {
+            background: rgba(255,100,100,0.15);
+            box-shadow: 0 0 20px rgba(255,100,100,0.3);
+            transform: scale(1.05);
+        }
+        .confirm-btn.no {
+            background: transparent;
+            color: #0ff;
+            border: 2px solid #0ff;
+        }
+        .confirm-btn.no:hover {
+            background: rgba(0,255,255,0.15);
+            box-shadow: 0 0 20px rgba(0,255,255,0.3);
+            transform: scale(1.05);
+        }
+
+        /* Oyun Bitti */
+        #gameOverOverlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(8px);
+        }
+        #gameOverOverlay.active { display: flex; }
+
+        .game-over-content {
+            text-align: center;
+            animation: fadeInUp 0.5s ease-out;
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .game-over-content h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 48px; font-weight: 900;
+            background: linear-gradient(135deg, #ff0055, #ff6600, #ffcc00);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+        .game-over-content .final-score {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 20px;
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 15px;
+        }
+        .game-over-content .final-score span {
+            color: #0ff; font-size: 28px; font-weight: 700;
+        }
+        .gameover-btns { display: flex; gap: 12px; justify-content: center; margin-top: 20px; }
+
+        #restartBtn, #menuBtn {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14px; font-weight: 700;
+            padding: 14px 40px;
+            background: transparent;
+            border: 2px solid #0ff;
+            color: #0ff;
+            border-radius: 50px;
+            cursor: pointer;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            transition: all 0.3s ease;
+        }
+        #restartBtn:hover, #menuBtn:hover {
+            background: rgba(0,255,255,0.1);
+            box-shadow: 0 0 30px rgba(0,255,255,0.3);
+            transform: scale(1.05);
+        }
+        #menuBtn {
+            border-color: rgba(255,255,255,0.3);
+            color: rgba(255,255,255,0.6);
+        }
+        #menuBtn:hover {
+            border-color: rgba(255,255,255,0.6);
+            color: #fff;
+            background: rgba(255,255,255,0.05);
+            box-shadow: 0 0 20px rgba(255,255,255,0.1);
+        }
+
+        /* Başlangıç */
+        #startOverlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        #startOverlay.hidden { display: none; }
+
+        .start-content { text-align: center; }
+        .start-content h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 42px; font-weight: 900;
+            background: linear-gradient(135deg, #0ff, #00f, #f0f, #0ff);
+            background-size: 300% 300%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: gradientShift 3s ease infinite;
+            margin-bottom: 10px; line-height: 1.2;
+        }
+        @keyframes gradientShift {
+            0%,100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+        .start-content .start-subtitle {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14px;
+            color: rgba(0,255,255,0.5);
+            letter-spacing: 6px;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+        .start-music-info {
+            font-size: 13px;
+            color: rgba(255,255,255,0.35);
+            margin-bottom: 30px; font-style: italic;
+        }
+        .start-music-info span {
+            color: rgba(0,255,255,0.6);
+            font-weight: 700; font-style: normal;
+        }
+        #startBtn {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 18px; font-weight: 700;
+            padding: 18px 60px;
+            background: transparent;
+            color: #0ff;
+            border: 2px solid #0ff;
+            border-radius: 50px;
+            cursor: pointer;
+            letter-spacing: 5px;
+            text-transform: uppercase;
+            transition: all 0.3s ease;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%,100% { box-shadow: 0 0 10px rgba(0,255,255,0.3); }
+            50% { box-shadow: 0 0 30px rgba(0,255,255,0.6); }
+        }
+        #startBtn:hover {
+            background: rgba(0,255,255,0.15);
+            box-shadow: 0 0 40px rgba(0,255,255,0.5);
+            transform: scale(1.05);
+        }
+
+        /* Duraklat */
+        .pause-indicator {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 36px; color: #0ff;
+            letter-spacing: 10px;
+            text-transform: uppercase;
+            text-shadow: 0 0 20px rgba(0,255,255,0.8);
+            display: none; z-index: 50;
+            animation: pausePulse 1.5s ease-in-out infinite;
+        }
+        .pause-indicator.active { display: block; }
+        @keyframes pausePulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+        /* Combo / Multiplier Efekti */
+        #comboOverlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 60;
+            display: none;
+        }
+        #comboOverlay.active { display: flex; justify-content: center; align-items: center; }
+
+        .combo-text {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            text-align: center;
+            position: relative;
+        }
+
+        .combo-multiplier {
+            font-size: 120px;
+            line-height: 1;
+            animation: comboZoomIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards,
+                       comboGlow 0.8s ease-in-out 0.3s,
+                       comboFadeOut 0.4s ease-in 1.1s forwards;
+        }
+
+        .combo-label {
+            font-size: 22px;
+            letter-spacing: 8px;
+            text-transform: uppercase;
+            margin-top: -5px;
+            animation: comboSlideUp 0.35s ease-out 0.1s both,
+                       comboFadeOut 0.4s ease-in 1.1s forwards;
+        }
+
+        .combo-sub {
+            font-size: 16px;
+            letter-spacing: 4px;
+            margin-top: 8px;
+            animation: comboSlideUp 0.4s ease-out 0.2s both,
+                       comboFadeOut 0.4s ease-in 1.1s forwards;
+        }
+
+        /* 2x - Mavi */
+        .combo-2x .combo-multiplier {
+            color: #00d4ff;
+            text-shadow: 0 0 30px rgba(0,212,255,0.8), 0 0 60px rgba(0,212,255,0.4), 0 0 100px rgba(0,212,255,0.2);
+        }
+        .combo-2x .combo-label { color: rgba(0,212,255,0.8); text-shadow: 0 0 15px rgba(0,212,255,0.5); }
+        .combo-2x .combo-sub { color: rgba(0,212,255,0.5); }
+
+        /* 3x - Mor */
+        .combo-3x .combo-multiplier {
+            color: #c840ff;
+            text-shadow: 0 0 40px rgba(200,64,255,0.9), 0 0 80px rgba(200,64,255,0.5), 0 0 120px rgba(200,64,255,0.3);
+            font-size: 140px;
+        }
+        .combo-3x .combo-label { color: rgba(200,64,255,0.8); text-shadow: 0 0 20px rgba(200,64,255,0.5); }
+        .combo-3x .combo-sub { color: rgba(200,64,255,0.5); }
+
+        /* 4x - TETRİS Altın */
+        .combo-4x .combo-multiplier {
+            font-size: 160px;
+            background: linear-gradient(135deg, #ff0055, #ff6600, #ffcc00, #ff0055);
+            background-size: 300% 300%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: comboZoomIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards,
+                       tetrisGradient 0.5s ease infinite,
+                       comboFadeOut 0.5s ease-in 1.3s forwards;
+            filter: drop-shadow(0 0 30px rgba(255,102,0,0.8)) drop-shadow(0 0 60px rgba(255,0,85,0.5));
+        }
+        .combo-4x .combo-label {
+            color: #ffcc00;
+            text-shadow: 0 0 20px rgba(255,204,0,0.6);
+            font-size: 26px;
+            letter-spacing: 12px;
+        }
+        .combo-4x .combo-sub {
+            color: rgba(255,204,0,0.6);
+            font-size: 18px;
+        }
+
+        @keyframes comboZoomIn {
+            0% { transform: scale(0.3) rotate(-10deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        @keyframes comboGlow {
+            0%,100% { filter: brightness(1); }
+            50% { filter: brightness(1.5); }
+        }
+        @keyframes comboSlideUp {
+            0% { transform: translateY(20px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes comboFadeOut {
+            0% { opacity: 1; transform: scale(1) translateY(0); }
+            100% { opacity: 0; transform: scale(1.3) translateY(-20px); }
+        }
+        @keyframes tetrisGradient {
+            0%,100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        /* Combo ekran flash */
+        .combo-flash {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 55;
+            opacity: 0;
+            transition: opacity 0.1s;
+        }
+        .combo-flash.flash-2 { background: radial-gradient(ellipse at center, rgba(0,212,255,0.15) 0%, transparent 70%); }
+        .combo-flash.flash-3 { background: radial-gradient(ellipse at center, rgba(200,64,255,0.2) 0%, transparent 70%); }
+        .combo-flash.flash-4 { background: radial-gradient(ellipse at center, rgba(255,102,0,0.25) 0%, transparent 60%); }
+        .combo-flash.active { opacity: 1; }
+
+        /* İmza */
+        .rojen-badge {
+            position: fixed;
+            bottom: 15px; left: 50%;
+            transform: translateX(-50%);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 10px; letter-spacing: 3px;
+            color: rgba(0,255,255,0.25);
+            text-transform: uppercase;
+            z-index: 10; pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="rojen-badge">✦ Rojen's Tetris Game ✦</div>
+
+    <!-- Müzik çalar -->
+    <div id="audioPlayer" style="display:none;">
+        <audio id="bgMusic" loop preload="auto"></audio>
+    </div>
+
+    <!-- Başlangıç -->
+    <div id="startOverlay">
+        <div class="start-content">
+            <h1>ROJENʼS<br>TETRİS GAME</h1>
+            <div class="start-subtitle">✦ Developed by Rojen Gunes ✦</div>
+            <div class="start-music-info">🎵 <span>1.mp3 — 2.mp3 — 3.mp3 — 4.mp3 (↔ geçiş)</span></div>
+            <button id="startBtn">BAŞLA</button>
+        </div>
+    </div>
+
+    <!-- Oyun Bitti -->
+    <div id="gameOverOverlay">
+        <div class="game-over-content">
+            <h1>OYUN BİTTİ</h1>
+            <div class="final-score">Skor: <span id="finalScore">0</span></div>
+            <div class="final-score">Seviye: <span id="finalLevel">1</span></div>
+            <div class="final-score">Satır: <span id="finalLines">0</span></div>
+            <div class="gameover-btns">
+                <button id="restartBtn">TEKRAR OYNA</button>
+                <button id="menuBtn">ANA MENÜ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Menüye Dönüş Onay -->
+    <div id="menuConfirmOverlay">
+        <div class="confirm-content">
+            <h2>⚠️ ANA MENÜ</h2>
+            <p>Oyundan çıkmak istediğine emin misin?</p>
+            <div class="confirm-score">Mevcut Skor: <span id="confirmScore">0</span></div>
+            <div class="confirm-btns">
+                <button class="confirm-btn yes" id="confirmYes">EVET, ÇIK</button>
+                <button class="confirm-btn no" id="confirmNo">DEVAM ET</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Duraklat -->
+    <div class="pause-indicator" id="pauseIndicator">DURAKLATILDI</div>
+
+    <!-- Combo Overlay -->
+    <div id="comboOverlay"></div>
+    <div class="combo-flash" id="comboFlash"></div>
+
+    <!-- Oyun -->
+    <div id="gameContainer">
+        <div class="side-panel">
+            <div class="panel-box">
+                <h3>Saklı</h3>
+                <canvas class="mini-canvas" id="holdCanvas" width="100" height="80"></canvas>
+            </div>
+            <div class="panel-box">
+                <h3>Skor</h3>
+                <div class="value" id="scoreDisplay">0</div>
+            </div>
+            <div class="panel-box">
+                <h3>Seviye</h3>
+                <div class="value" id="levelDisplay">1</div>
+            </div>
+            <div class="panel-box">
+                <h3>Satır</h3>
+                <div class="value" id="linesDisplay">0</div>
+            </div>
+            <div class="panel-box music-box">
+                <h3>Müzik</h3>
+                <div class="music-title" id="currentTrackDisplay">Şarkı yükleniyor...</div>
+                <div class="eq-bars" id="eqBars">
+                    <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+                    <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+                    <div class="eq-bar"></div>
+                </div>
+                <div class="music-row">
+                    <button class="music-btn" id="prevTrackBtn">◄ Önceki</button>
+                    <button class="music-btn active" id="musicToggleBtn">🔊 AÇIK</button>
+                    <button class="music-btn" id="nextTrackBtn">Sonraki ►</button>
+                </div>
+                <div>
+                    <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" value="40" oninput="changeVolume(this.value)">
+                    <div class="volume-label"><span>🔈</span><span id="volPercent">40%</span><span>🔊</span></div>
+                </div>
+            </div>
+            <button class="menu-return-btn" onclick="requestReturnToMenu()">↩ ANA MENÜYE DÖN</button>
+        </div>
+
+        <canvas id="gameCanvas" width="300" height="600"></canvas>
+
+        <div class="side-panel">
+            <div class="panel-box">
+                <h3>Sıradaki</h3>
+                <canvas class="mini-canvas" id="nextCanvas" width="100" height="280"></canvas>
+            </div>
+            <div class="panel-box controls-box">
+                <h3>Kontroller</h3>
+                <div><span class="key">←→</span> Hareket</div>
+                <div><span class="key">↑</span> Döndür</div>
+                <div><span class="key">↓</span> Yavaş Düşür</div>
+                <div><span class="key">BOŞLUK</span> Sert Düşür</div>
+                <div><span class="key">C</span> Sakla</div>
+                <div><span class="key">P</span> Duraklat</div>
+                <div><span class="key">M</span> Müzik aç/kapa</div>
+                <div><span class="key">ESC</span> Menü</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // ============================================
+    // ROJENʼİN TETRİS OYUNU - 3 şarkılı müzik desteği
+    // ============================================
+
+    const COLS = 10, ROWS = 20, BLOCK_SIZE = 30, MINI_BLOCK = 18;
+
+    const COLORS = {
+        I:{main:'#00f5ff',glow:'rgba(0,245,255,0.6)',dark:'#009aa3'},
+        O:{main:'#ffe500',glow:'rgba(255,229,0,0.6)',dark:'#a39300'},
+        T:{main:'#c840ff',glow:'rgba(200,64,255,0.6)',dark:'#7a28a0'},
+        S:{main:'#00ff6a',glow:'rgba(0,255,106,0.6)',dark:'#00a344'},
+        Z:{main:'#ff3553',glow:'rgba(255,53,83,0.6)',dark:'#a32236'},
+        J:{main:'#3377ff',glow:'rgba(51,119,255,0.6)',dark:'#2250a8'},
+        L:{main:'#ff8c1a',glow:'rgba(255,140,26,0.6)',dark:'#a35a11'}
+    };
+
+    const SHAPES = {
+        I:[[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],[[0,0,1,0],[0,0,1,0],[0,0,1,0],[0,0,1,0]],[[0,0,0,0],[0,0,0,0],[1,1,1,1],[0,0,0,0]],[[0,1,0,0],[0,1,0,0],[0,1,0,0],[0,1,0,0]]],
+        O:[[[1,1],[1,1]],[[1,1],[1,1]],[[1,1],[1,1]],[[1,1],[1,1]]],
+        T:[[[0,1,0],[1,1,1],[0,0,0]],[[0,1,0],[0,1,1],[0,1,0]],[[0,0,0],[1,1,1],[0,1,0]],[[0,1,0],[1,1,0],[0,1,0]]],
+        S:[[[0,1,1],[1,1,0],[0,0,0]],[[0,1,0],[0,1,1],[0,0,1]],[[0,0,0],[0,1,1],[1,1,0]],[[1,0,0],[1,1,0],[0,1,0]]],
+        Z:[[[1,1,0],[0,1,1],[0,0,0]],[[0,0,1],[0,1,1],[0,1,0]],[[0,0,0],[1,1,0],[0,1,1]],[[0,1,0],[1,1,0],[1,0,0]]],
+        J:[[[1,0,0],[1,1,1],[0,0,0]],[[0,1,1],[0,1,0],[0,1,0]],[[0,0,0],[1,1,1],[0,0,1]],[[0,1,0],[0,1,0],[1,1,0]]],
+        L:[[[0,0,1],[1,1,1],[0,0,0]],[[0,1,0],[0,1,0],[0,1,1]],[[0,0,0],[1,1,1],[1,0,0]],[[1,1,0],[0,1,0],[0,1,0]]]
+    };
+
+    const WALL_KICKS={'0>1':[[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],'1>2':[[0,0],[1,0],[1,-1],[0,2],[1,2]],'2>3':[[0,0],[1,0],[1,1],[0,-2],[1,-2]],'3>0':[[0,0],[-1,0],[-1,-1],[0,2],[-1,2]]};
+    const I_WALL_KICKS={'0>1':[[0,0],[-2,0],[1,0],[-2,-1],[1,2]],'1>2':[[0,0],[-1,0],[2,0],[-1,2],[2,-1]],'2>3':[[0,0],[2,0],[-1,0],[2,1],[-1,-2]],'3>0':[[0,0],[1,0],[-2,0],[1,-2],[-2,1]]};
+    const SCORE_VALUES={1:100,2:300,3:500,4:800};
+    const SOFT_DROP_SCORE=1, HARD_DROP_SCORE=2;
+    const LEVEL_SPEEDS=[800,720,630,550,470,380,300,220,150,100,80,70,60,50,40,35,30,25,20,15];
+
+    // ============================================
+    // MÜZİK - 3 şarkılı playlist
+    // ============================================
+
+    const musicPlaylist = ["1.mp3", "2.mp3", "3.mp3"];
+    let currentTrackIndex = 0;
+
+    const bgMusic = document.getElementById('bgMusic');
+    const trackDisplay = document.getElementById('currentTrackDisplay');
+    let musicEnabled = true;
+    let musicVolume = 0.4;
+    bgMusic.volume = musicVolume;
+
+    function loadAndPlayTrack(index) {
+        if (index < 0 || index >= musicPlaylist.length) return;
+        currentTrackIndex = index;
+        bgMusic.src = musicPlaylist[index];
+
+        let name = musicPlaylist[index]
+            .replace('.mp3', '')
+            .replace(/_/g, ' ')
+            .replace(/-/g, ' — ')
+            .trim() || `Parça ${index + 1}`;
+
+        trackDisplay.textContent = name;
+
+        if (musicEnabled && game && game.started && !game.gameOver && !game.paused) {
+            bgMusic.play().catch(() => {});
+            document.getElementById('eqBars').classList.add('playing');
+        }
+    }
+
+    function playNextTrack() {
+        currentTrackIndex = (currentTrackIndex + 1) % musicPlaylist.length;
+        loadAndPlayTrack(currentTrackIndex);
+    }
+
+    function playPrevTrack() {
+        currentTrackIndex = (currentTrackIndex - 1 + musicPlaylist.length) % musicPlaylist.length;
+        loadAndPlayTrack(currentTrackIndex);
+    }
+
+    function toggleMusic() {
+        musicEnabled = !musicEnabled;
+        const btn = document.getElementById('musicToggleBtn');
+        const eq = document.getElementById('eqBars');
+        if (musicEnabled) {
+            btn.textContent = '🔊 AÇIK'; btn.classList.add('active');
+            if (game && game.started && !game.gameOver && !game.paused) {
+                bgMusic.play().catch(() => {});
+                eq.classList.add('playing');
+            }
+        } else {
+            btn.textContent = '🔇 KAPALI'; btn.classList.remove('active');
+            bgMusic.pause();
+            eq.classList.remove('playing');
+        }
+    }
+
+    function changeVolume(val) {
+        musicVolume = val / 100;
+        bgMusic.volume = musicVolume;
+        document.getElementById('volPercent').textContent = val + '%';
+    }
+
+    function startBGMusic() {
+        if (!musicEnabled) return;
+        loadAndPlayTrack(currentTrackIndex);
+    }
+
+    function pauseBGMusic() {
+        bgMusic.pause();
+        document.getElementById('eqBars').classList.remove('playing');
+    }
+
+    function resumeBGMusic() {
+        if (!musicEnabled) return;
+        bgMusic.play().catch(() => {});
+        document.getElementById('eqBars').classList.add('playing');
+    }
+
+    function stopBGMusic() {
+        bgMusic.pause();
+        bgMusic.currentTime = 0;
+        document.getElementById('eqBars').classList.remove('playing');
+    }
+
+    // Butonlar
+    document.getElementById('musicToggleBtn').onclick = toggleMusic;
+    document.getElementById('prevTrackBtn').onclick = playPrevTrack;
+    document.getElementById('nextTrackBtn').onclick = playNextTrack;
+    bgMusic.addEventListener('ended', playNextTrack);
+
+    // ============================================
+    // MENÜYE DÖNÜŞ
+    // ============================================
+    function requestReturnToMenu() {
+        if (!game || !game.started || game.gameOver) { returnToMenu(); return; }
+        if (!game.paused) game.togglePause();
+        document.getElementById('confirmScore').textContent = game.score.toLocaleString();
+        document.getElementById('menuConfirmOverlay').classList.add('active');
+    }
+
+    function returnToMenu() {
+        document.getElementById('menuConfirmOverlay').classList.remove('active');
+        document.getElementById('gameOverOverlay').classList.remove('active');
+        document.getElementById('pauseIndicator').classList.remove('active');
+        stopBGMusic();
+        if (game) { game.gameOver = true; game.started = false; game.paused = false; }
+        document.getElementById('startOverlay').classList.remove('hidden');
+    }
+
+    document.getElementById('confirmYes').addEventListener('click', returnToMenu);
+    document.getElementById('confirmNo').addEventListener('click', () => {
+        document.getElementById('menuConfirmOverlay').classList.remove('active');
+        if (game && game.paused) game.togglePause();
+    });
+    document.getElementById('menuBtn').addEventListener('click', returnToMenu);
+
+    // ============================================
+    // COMBO EFEKTİ (değişmedi)
+    // ============================================
+    let comboTimer = null;
+
+    function showComboEffect(lines) {
+        if (lines < 2) return;
+
+        const overlay = document.getElementById('comboOverlay');
+        const flash = document.getElementById('comboFlash');
+
+        if (comboTimer) { clearTimeout(comboTimer); comboTimer = null; }
+
+        const clampedLines = Math.min(lines, 4);
+        const comboClass = `combo-${clampedLines}x`;
+
+        let label, sub;
+        if (lines === 2) { label = 'DOUBLE'; sub = '+' + (SCORE_VALUES[2] * game.level) + ' PUAN'; }
+        else if (lines === 3) { label = 'TRIPLE'; sub = '+' + (SCORE_VALUES[3] * game.level) + ' PUAN'; }
+        else if (lines >= 4) { label = '✦ TETRİS! ✦'; sub = '+' + (SCORE_VALUES[4] * game.level) + ' MEGA PUAN!'; }
+
+        overlay.innerHTML = `
+            <div class="combo-text ${comboClass}">
+                <div class="combo-multiplier">${lines}x</div>
+                <div class="combo-label">${label}</div>
+                <div class="combo-sub">${sub}</div>
+            </div>`;
+        overlay.classList.add('active');
+
+        flash.className = 'combo-flash flash-' + clampedLines + ' active';
+        setTimeout(() => flash.classList.remove('active'), 300);
+
+        const duration = lines >= 4 ? 1800 : 1500;
+        comboTimer = setTimeout(() => {
+            overlay.classList.remove('active');
+            overlay.innerHTML = '';
+            comboTimer = null;
+        }, duration);
+    }
+
+    // ============================================
+    // SES EFEKTLERİ (değişmedi)
+    // ============================================
+    class SoundEngine {
+        constructor() { this.ctx = null; this.initialized = false; }
+        init() {
+            if (this.initialized) return;
+            try { this.ctx = new (window.AudioContext||window.webkitAudioContext)(); this.initialized = true; } catch(e) {}
+        }
+        playTone(freq, dur, type='square', vol=0.1) {
+            if (!this.initialized) return;
+            const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+            o.type = type; o.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            g.gain.setValueAtTime(vol, this.ctx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime+dur);
+            o.connect(g); g.connect(this.ctx.destination); o.start(); o.stop(this.ctx.currentTime+dur);
+        }
+        playMove() { this.playTone(200,0.05,'square',0.05); }
+        playRotate() { this.playTone(400,0.08,'sine',0.08); setTimeout(()=>this.playTone(600,0.06,'sine',0.05),30); }
+        playDrop() { this.playTone(150,0.15,'triangle',0.1); this.playTone(100,0.2,'sine',0.08); }
+        playLineClear(n) {
+            for(let i=0;i<n;i++) setTimeout(()=>{this.playTone(300+i*150,0.15,'square',0.08);this.playTone(500+i*150,0.1,'sine',0.06)},i*80);
+            if(n===4) setTimeout(()=>{this.playTone(800,0.3,'sawtooth',0.06);this.playTone(1000,0.2,'sine',0.05)},350);
+        }
+        playHold() { this.playTone(500,0.06,'sine',0.06); setTimeout(()=>this.playTone(700,0.06,'sine',0.06),50); }
+        playGameOver() { [400,350,300,250,200].forEach((f,i)=>setTimeout(()=>this.playTone(f,0.3,'sawtooth',0.06),i*150)); }
+        playLevelUp() { [400,500,600,800].forEach((f,i)=>setTimeout(()=>this.playTone(f,0.12,'square',0.07),i*80)); }
+    }
+
+    // ============================================
+    // PARTİKÜLLER (değişmedi)
+    // ============================================
+    class Particle {
+        constructor(x,y,color) {
+            this.x=x;this.y=y;this.vx=(Math.random()-.5)*8;this.vy=(Math.random()-.5)*8-2;
+            this.life=1;this.decay=.015+Math.random()*.02;this.size=2+Math.random()*4;
+            this.color=color;this.gravity=.1;this.rotation=Math.random()*Math.PI*2;
+            this.rotSpeed=(Math.random()-.5)*.2;
+        }
+        update() { this.x+=this.vx;this.y+=this.vy;this.vy+=this.gravity;this.vx*=.99;this.life-=this.decay;this.rotation+=this.rotSpeed;this.size*=.98; }
+        draw(ctx) {
+            if(this.life<=0)return;ctx.save();ctx.translate(this.x,this.y);ctx.rotate(this.rotation);
+            ctx.globalAlpha=this.life;ctx.fillStyle=this.color;ctx.shadowColor=this.color;ctx.shadowBlur=10;
+            ctx.fillRect(-this.size/2,-this.size/2,this.size,this.size);ctx.restore();
+        }
+    }
+    class ParticleSystem {
+        constructor(){this.particles=[];}
+        emitLineClear(row,board){
+            for(let c=0;c<COLS;c++){const cell=board[row][c];if(cell){const color=COLORS[cell].main,x=c*BLOCK_SIZE+BLOCK_SIZE/2,y=row*BLOCK_SIZE+BLOCK_SIZE/2;
+            for(let i=0;i<8;i++)this.particles.push(new Particle(x,y,color));for(let i=0;i<3;i++)this.particles.push(new Particle(x,y,'#fff'));}}
+        }
+        emitDropImpact(piece,x,y){
+            const color=COLORS[piece.type].main,shape=piece.shape();
+            for(let r=0;r<shape.length;r++)for(let c=0;c<shape[r].length;c++)if(shape[r][c]){
+                const px=(x+c)*BLOCK_SIZE+BLOCK_SIZE/2,py=(y+r)*BLOCK_SIZE+BLOCK_SIZE/2;
+                for(let i=0;i<4;i++){const p=new Particle(px,py,color);p.vy=Math.random()*2;p.vx=(Math.random()-.5)*4;this.particles.push(p);}}
+        }
+        update(){this.particles=this.particles.filter(p=>p.life>0);this.particles.forEach(p=>p.update());}
+        draw(ctx){this.particles.forEach(p=>p.draw(ctx));}
+    }
+
+    // ============================================
+    // PARÇA ve OYUN (değişmedi - sadece müzik çağrıları eklendi)
+    // ============================================
+    class Piece {
+        constructor(type){this.type=type;this.rotation=0;this.x=Math.floor((COLS-this.shape()[0].length)/2);this.y=-1;}
+        shape(){return SHAPES[this.type][this.rotation];}
+        clone(){const p=new Piece(this.type);p.rotation=this.rotation;p.x=this.x;p.y=this.y;return p;}
+    }
+
+    class TetrisGame {
+        constructor(){
+            this.canvas=document.getElementById('gameCanvas');this.ctx=this.canvas.getContext('2d');
+            this.holdCanvas=document.getElementById('holdCanvas');this.holdCtx=this.holdCanvas.getContext('2d');
+            this.nextCanvas=document.getElementById('nextCanvas');this.nextCtx=this.nextCanvas.getContext('2d');
+            this.board=[];this.currentPiece=null;this.holdPiece=null;this.canHold=true;
+            this.bag=[];this.nextPieces=[];this.score=0;this.level=1;this.lines=0;
+            this.gameOver=false;this.paused=false;this.started=false;
+            this.lastDrop=0;this.dropInterval=LEVEL_SPEEDS[0];this.lastTime=0;
+            this.lockDelay=500;this.lockTimer=0;this.isLocking=false;this.lockMoveCount=0;this.maxLockMoves=15;
+            this.lineClearRows=[];this.lineClearAnim=0;this.lineClearDuration=400;this.isAnimatingLineClear=false;
+            this.shakeAmount=0;this.flashAlpha=0;this.visualY=0;this.softDropping=false;
+            this.particles=new ParticleSystem();this.sound=new SoundEngine();
+            this.keys={};this.dasDelay=170;this.dasRepeat=50;this.dasTimer={};this.dasActive={};
+            this.scoreDisplay=document.getElementById('scoreDisplay');
+            this.levelDisplay=document.getElementById('levelDisplay');
+            this.linesDisplay=document.getElementById('linesDisplay');
+            this.loopRunning=false;
+            this.setupInput();
+        }
+
+        createBoard(){this.board=Array.from({length:ROWS},()=>Array(COLS).fill(0));}
+
+        isValid(piece,ox=0,oy=0,shape=null){
+            const s=shape||piece.shape();
+            for(let r=0;r<s.length;r++)for(let c=0;c<s[r].length;c++)if(s[r][c]){
+                const nx=piece.x+c+ox,ny=piece.y+r+oy;
+                if(nx<0||nx>=COLS||ny>=ROWS)return false;
+                if(ny>=0&&this.board[ny][nx])return false;
+            }
+            return true;
+        }
+
+        lockPiece(){
+            const shape=this.currentPiece.shape();let above=false;
+            for(let r=0;r<shape.length;r++)for(let c=0;c<shape[r].length;c++)if(shape[r][c]){
+                const by=this.currentPiece.y+r,bx=this.currentPiece.x+c;
+                if(by<0){above=true;continue;}this.board[by][bx]=this.currentPiece.type;
+            }
+            if(above){this.triggerGameOver();return;}
+            this.sound.playDrop();this.isLocking=false;this.lockTimer=0;this.lockMoveCount=0;
+            this.checkLineClears();
+        }
+
+        checkLineClears(){
+            const full=[];
+            for(let r=0;r<ROWS;r++)if(this.board[r].every(c=>c!==0))full.push(r);
+            if(full.length>0){
+                this.lineClearRows=full;this.lineClearAnim=0;this.isAnimatingLineClear=true;
+                this.shakeAmount=full.length*2;this.flashAlpha=full.length===4?.3:.15;
+                full.forEach(row=>this.particles.emitLineClear(row,this.board));
+                this.sound.playLineClear(full.length);
+                const oldLvl=this.level;
+                this.lines+=full.length;
+                this.score+=SCORE_VALUES[full.length]*this.level;
+                this.level=Math.floor(this.lines/10)+1;
+                this.dropInterval=LEVEL_SPEEDS[Math.min(this.level-1,LEVEL_SPEEDS.length-1)];
+                if(this.level>oldLvl)this.sound.playLevelUp();
+                this.updateUI();
+                if(full.length >= 2) showComboEffect(full.length);
+            } else {
+                this.spawnPiece();
+            }
+        }
+
+        finishLineClear(){
+            this.lineClearRows.sort((a,b)=>b-a).forEach(row=>{this.board.splice(row,1);this.board.unshift(Array(COLS).fill(0));});
+            this.lineClearRows=[];this.isAnimatingLineClear=false;this.spawnPiece();
+        }
+
+        generateBag(){
+            const t=['I','O','T','S','Z','J','L'];
+            for(let i=t.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[t[i],t[j]]=[t[j],t[i]];}return t;
+        }
+        getNextType(){if(this.bag.length===0)this.bag=this.generateBag();return this.bag.pop();}
+        fillNextPieces(){while(this.nextPieces.length<5)this.nextPieces.push(this.getNextType());}
+
+        spawnPiece(){
+            this.fillNextPieces();const type=this.nextPieces.shift();
+            this.currentPiece=new Piece(type);this.canHold=true;this.visualY=this.currentPiece.y;
+            if(!this.isValid(this.currentPiece))this.triggerGameOver();
+        }
+
+        movePiece(dx,dy){
+            if(this.isValid(this.currentPiece,dx,dy)){
+                this.currentPiece.x+=dx;this.currentPiece.y+=dy;
+                if(dx!==0)this.sound.playMove();
+                if(this.isLocking&&this.lockMoveCount<this.maxLockMoves){this.lockTimer=0;this.lockMoveCount++;}
+                return true;
+            }return false;
+        }
+
+        rotatePiece(dir=1){
+            const old=this.currentPiece.rotation,nw=(old+dir+4)%4,ns=SHAPES[this.currentPiece.type][nw];
+            const kk=`${old}>${nw}`,kicks=this.currentPiece.type==='I'?(I_WALL_KICKS[kk]||[[0,0]]):(WALL_KICKS[kk]||[[0,0]]);
+            for(const[kx,ky]of kicks)if(this.isValid(this.currentPiece,kx,-ky,ns)){
+                this.currentPiece.rotation=nw;this.currentPiece.x+=kx;this.currentPiece.y-=ky;
+                this.sound.playRotate();
+                if(this.isLocking&&this.lockMoveCount<this.maxLockMoves){this.lockTimer=0;this.lockMoveCount++;}
+                return true;
+            }return false;
+        }
+
+        hardDrop(){
+            let d=0;while(this.isValid(this.currentPiece,0,1)){this.currentPiece.y++;d++;}
+            this.score+=d*HARD_DROP_SCORE;this.updateUI();
+            this.particles.emitDropImpact(this.currentPiece,this.currentPiece.x,this.currentPiece.y);
+            this.shakeAmount=3;this.lockPiece();
+        }
+
+        softDrop(){if(this.movePiece(0,1)){this.score+=SOFT_DROP_SCORE;this.updateUI();this.lastDrop=performance.now();return true;}return false;}
+
+        getGhostY(){let g=this.currentPiece.y;while(this.isValid(this.currentPiece,0,g-this.currentPiece.y+1))g++;return g;}
+
+        hold(){
+            if(!this.canHold)return;this.canHold=false;this.sound.playHold();
+            if(this.holdPiece){const t=this.holdPiece;this.holdPiece=this.currentPiece.type;this.currentPiece=new Piece(t);this.visualY=this.currentPiece.y;}
+            else{this.holdPiece=this.currentPiece.type;this.spawnPiece();}
+            this.isLocking=false;this.lockTimer=0;this.lockMoveCount=0;
+        }
+
+        start(){
+            this.sound.init();this.createBoard();this.bag=[];this.nextPieces=[];
+            this.holdPiece=null;this.score=0;this.level=1;this.lines=0;
+            this.gameOver=false;this.paused=false;this.dropInterval=LEVEL_SPEEDS[0];
+            this.isLocking=false;this.lockTimer=0;this.lockMoveCount=0;
+            this.isAnimatingLineClear=false;this.lineClearRows=[];
+            this.particles.particles=[];this.shakeAmount=0;this.flashAlpha=0;
+            this.updateUI();this.spawnPiece();this.started=true;
+            this.lastTime=performance.now();this.lastDrop=performance.now();
+            startBGMusic();
+            document.getElementById('gameOverOverlay').classList.remove('active');
+            document.getElementById('menuConfirmOverlay').classList.remove('active');
+            if(!this.loopRunning){this.loopRunning=true;this.gameLoop(performance.now());}
+        }
+
+        triggerGameOver(){
+            this.gameOver=true;this.sound.playGameOver();stopBGMusic();
+            document.getElementById('finalScore').textContent=this.score.toLocaleString();
+            document.getElementById('finalLevel').textContent=this.level;
+            document.getElementById('finalLines').textContent=this.lines;
+            setTimeout(()=>document.getElementById('gameOverOverlay').classList.add('active'),500);
+        }
+
+        togglePause(){
+            this.paused=!this.paused;
+            document.getElementById('pauseIndicator').classList.toggle('active',this.paused);
+            if(this.paused){pauseBGMusic();}else{resumeBGMusic();this.lastTime=performance.now();this.lastDrop=performance.now();}
+        }
+
+        updateUI(){
+            this.scoreDisplay.textContent=this.score.toLocaleString();
+            this.levelDisplay.textContent=this.level;
+            this.linesDisplay.textContent=this.lines;
+        }
+
+        setupInput(){
+            document.addEventListener('keydown',(e)=>{
+                if(e.key==='Escape'){
+                    e.preventDefault();
+                    const confirmOpen = document.getElementById('menuConfirmOverlay').classList.contains('active');
+                    if(confirmOpen){
+                        document.getElementById('menuConfirmOverlay').classList.remove('active');
+                        if(this.paused)this.togglePause();
+                    } else {
+                        requestReturnToMenu();
+                    }
+                    return;
+                }
+
+                if(!this.started||this.gameOver)return;
+                if(e.key==='p'||e.key==='P'){this.togglePause();return;}
+                if(e.key==='m'||e.key==='M'){toggleMusic();return;}
+                if(this.paused||this.isAnimatingLineClear)return;
+
+                switch(e.key){
+                    case'ArrowLeft':e.preventDefault();if(!this.keys['ArrowLeft']){this.movePiece(-1,0);this.dasTimer['ArrowLeft']=performance.now();this.dasActive['ArrowLeft']=false;}this.keys['ArrowLeft']=true;break;
+                    case'ArrowRight':e.preventDefault();if(!this.keys['ArrowRight']){this.movePiece(1,0);this.dasTimer['ArrowRight']=performance.now();this.dasActive['ArrowRight']=false;}this.keys['ArrowRight']=true;break;
+                    case'ArrowDown':e.preventDefault();this.keys['ArrowDown']=true;this.softDropping=true;break;
+                    case'ArrowUp':e.preventDefault();if(!this.keys['ArrowUp'])this.rotatePiece(1);this.keys['ArrowUp']=true;break;
+                    case'z':case'Z':if(!this.keys['z'])this.rotatePiece(-1);this.keys['z']=true;break;
+                    case' ':e.preventDefault();if(!this.keys[' '])this.hardDrop();this.keys[' ']=true;break;
+                    case'c':case'C':if(!this.keys['c'])this.hold();this.keys['c']=true;break;
+                }
+            });
+
+            document.addEventListener('keyup',(e)=>{
+                this.keys[e.key]=false;
+                if(e.key==='ArrowDown')this.softDropping=false;
+                if(e.key==='ArrowLeft'||e.key==='ArrowRight'){delete this.dasTimer[e.key];delete this.dasActive[e.key];}
+            });
+
+            document.getElementById('startBtn').addEventListener('click',()=>{
+                document.getElementById('startOverlay').classList.add('hidden');
+                this.start();
+            });
+            document.getElementById('restartBtn').addEventListener('click',()=>this.start());
+        }
+
+        handleDAS(now){
+            ['ArrowLeft','ArrowRight'].forEach(key=>{
+                if(this.keys[key]&&this.dasTimer[key]!==undefined){
+                    const el=now-this.dasTimer[key],dx=key==='ArrowLeft'?-1:1;
+                    if(!this.dasActive[key]&&el>=this.dasDelay){this.dasActive[key]=true;this.dasTimer[key]=now;this.movePiece(dx,0);}
+                    else if(this.dasActive[key]&&el>=this.dasRepeat){this.dasTimer[key]=now;this.movePiece(dx,0);}
+                }
+            });
+        }
+
+        update(now,dt){
+            if(this.gameOver||this.paused)return;
+            this.handleDAS(now);
+            this.shakeAmount*=.9;if(this.shakeAmount<.1)this.shakeAmount=0;
+            this.flashAlpha*=.92;if(this.flashAlpha<.01)this.flashAlpha=0;
+            this.particles.update();
+            if(this.isAnimatingLineClear){this.lineClearAnim+=dt;if(this.lineClearAnim>=this.lineClearDuration)this.finishLineClear();return;}
+            if(!this.currentPiece)return;
+            const tY=this.currentPiece.y;this.visualY+=(tY-this.visualY)*.3;if(Math.abs(this.visualY-tY)<.01)this.visualY=tY;
+            const dropTime=this.softDropping?Math.min(this.dropInterval,50):this.dropInterval;
+            if(now-this.lastDrop>=dropTime){
+                if(this.isValid(this.currentPiece,0,1)){this.currentPiece.y++;if(this.softDropping){this.score+=SOFT_DROP_SCORE;this.updateUI();}this.lastDrop=now;this.isLocking=false;this.lockTimer=0;}
+                else{if(!this.isLocking){this.isLocking=true;this.lockTimer=0;}}
+            }
+            if(this.isLocking){this.lockTimer+=dt;if(this.isValid(this.currentPiece,0,1)){this.isLocking=false;this.lockTimer=0;}else if(this.lockTimer>=this.lockDelay)this.lockPiece();}
+        }
+
+        render(){
+            const ctx=this.ctx,w=this.canvas.width,h=this.canvas.height;
+            ctx.save();
+            if(this.shakeAmount>0)ctx.translate((Math.random()-.5)*this.shakeAmount*2,(Math.random()-.5)*this.shakeAmount*2);
+            ctx.fillStyle='#0a0a12';ctx.fillRect(0,0,w,h);
+            this.drawGrid(ctx);this.drawBoard(ctx);
+            if(this.isAnimatingLineClear)this.drawLineClearEffect(ctx);
+            if(this.currentPiece&&!this.isAnimatingLineClear){this.drawGhostPiece(ctx);this.drawPiece(ctx,this.currentPiece,this.currentPiece.x,this.visualY,1);}
+            this.particles.draw(ctx);
+            if(this.flashAlpha>0){ctx.fillStyle=`rgba(255,255,255,${this.flashAlpha})`;ctx.fillRect(0,0,w,h);}
+            ctx.restore();
+            this.drawHoldPiece();this.drawNextPieces();
+        }
+
+        drawGrid(ctx){
+            ctx.strokeStyle='rgba(255,255,255,0.03)';ctx.lineWidth=1;
+            for(let r=0;r<=ROWS;r++){ctx.beginPath();ctx.moveTo(0,r*BLOCK_SIZE);ctx.lineTo(COLS*BLOCK_SIZE,r*BLOCK_SIZE);ctx.stroke();}
+            for(let c=0;c<=COLS;c++){ctx.beginPath();ctx.moveTo(c*BLOCK_SIZE,0);ctx.lineTo(c*BLOCK_SIZE,ROWS*BLOCK_SIZE);ctx.stroke();}
+        }
+
+        drawBoard(ctx){for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(this.board[r][c]&&!this.lineClearRows.includes(r))this.drawBlock(ctx,c,r,this.board[r][c],1);}
+
+        drawBlock(ctx,x,y,type,alpha=1,size=BLOCK_SIZE){
+            const color=COLORS[type],px=x*size,py=y*size,pad=1;
+            ctx.globalAlpha=alpha;ctx.shadowColor=color.glow;ctx.shadowBlur=12;
+            ctx.fillStyle=color.dark;ctx.fillRect(px+pad,py+pad,size-pad*2,size-pad*2);
+            const ip=3,g=ctx.createLinearGradient(px,py,px+size,py+size);
+            g.addColorStop(0,color.main);g.addColorStop(1,color.dark);ctx.fillStyle=g;
+            ctx.fillRect(px+ip,py+ip,size-ip*2,size-ip*2);
+            ctx.fillStyle='rgba(255,255,255,0.2)';ctx.fillRect(px+ip,py+ip,size-ip*2,2);ctx.fillRect(px+ip,py+ip,2,size-ip*2);
+            ctx.shadowBlur=0;ctx.globalAlpha=1;
+        }
+
+        drawPiece(ctx,piece,x,y,alpha=1){
+            const s=piece.shape();
+            for(let r=0;r<s.length;r++)for(let c=0;c<s[r].length;c++)if(s[r][c]){const dy=y+r;if(dy>=0)this.drawBlock(ctx,x+c,dy,piece.type,alpha);}
+        }
+
+        drawGhostPiece(ctx){
+            const gy=this.getGhostY();if(gy===this.currentPiece.y)return;
+            const s=this.currentPiece.shape(),color=COLORS[this.currentPiece.type];
+            ctx.globalAlpha=.2;
+            for(let r=0;r<s.length;r++)for(let c=0;c<s[r].length;c++)if(s[r][c]){
+                const px=(this.currentPiece.x+c)*BLOCK_SIZE,py=(gy+r)*BLOCK_SIZE;
+                ctx.strokeStyle=color.main;ctx.lineWidth=1.5;ctx.shadowColor=color.glow;ctx.shadowBlur=8;
+                ctx.strokeRect(px+2,py+2,BLOCK_SIZE-4,BLOCK_SIZE-4);ctx.shadowBlur=0;
+            }
+            ctx.globalAlpha=1;
+        }
+
+        drawLineClearEffect(ctx){
+            const prog=Math.min(this.lineClearAnim/this.lineClearDuration,1);
+            this.lineClearRows.forEach(row=>{
+                for(let c=0;c<COLS;c++)if(this.board[row][c]){
+                    const color=COLORS[this.board[row][c]],px=c*BLOCK_SIZE,py=row*BLOCK_SIZE;
+                    const fp=Math.min(prog*3,1),al=1-prog;
+                    ctx.globalAlpha=al;ctx.fillStyle=`rgba(255,255,255,${(1-fp)*.8})`;
+                    ctx.shadowColor=color.main;ctx.shadowBlur=20*(1-prog);ctx.fillRect(px,py,BLOCK_SIZE,BLOCK_SIZE);
+                    const sc=1+prog*.5;ctx.save();ctx.translate(px+BLOCK_SIZE/2,py+BLOCK_SIZE/2);
+                    ctx.scale(sc,1-prog*.8);ctx.fillStyle=color.main;ctx.fillRect(-BLOCK_SIZE/2,-BLOCK_SIZE/2,BLOCK_SIZE,BLOCK_SIZE);
+                    ctx.restore();ctx.shadowBlur=0;ctx.globalAlpha=1;
+                }
+                ctx.globalAlpha=(1-prog)*.5;ctx.fillStyle='#fff';ctx.shadowColor='#fff';ctx.shadowBlur=30;
+                ctx.fillRect(0,row*BLOCK_SIZE+BLOCK_SIZE/2-1,COLS*BLOCK_SIZE,2);ctx.shadowBlur=0;ctx.globalAlpha=1;
+            });
+        }
+
+        drawHoldPiece(){
+            const ctx=this.holdCtx;ctx.clearRect(0,0,this.holdCanvas.width,this.holdCanvas.height);
+            if(!this.holdPiece)return;const s=SHAPES[this.holdPiece][0],bs=MINI_BLOCK;
+            const ox=(this.holdCanvas.width-s[0].length*bs)/2,oy=(this.holdCanvas.height-s.length*bs)/2;
+            const a=this.canHold?1:.3;
+            for(let r=0;r<s.length;r++)for(let c=0;c<s[r].length;c++)if(s[r][c])this.drawMiniBlock(ctx,ox+c*bs,oy+r*bs,this.holdPiece,bs,a);
+        }
+
+        drawNextPieces(){
+            const ctx=this.nextCtx;ctx.clearRect(0,0,this.nextCanvas.width,this.nextCanvas.height);
+            const cnt=Math.min(this.nextPieces.length,3),sp=85;
+            for(let i=0;i<cnt;i++){const type=this.nextPieces[i],s=SHAPES[type][0],bs=MINI_BLOCK;
+                const ox=(this.nextCanvas.width-s[0].length*bs)/2,oy=10+i*sp+(sp-s.length*bs)/2;
+                const a=i===0?1:.5-i*.1;
+                for(let r=0;r<s.length;r++)for(let c=0;c<s[r].length;c++)if(s[r][c])this.drawMiniBlock(ctx,ox+c*bs,oy+r*bs,type,bs,a);
+            }
+        }
+
+        drawMiniBlock(ctx,px,py,type,size,alpha=1){
+            const color=COLORS[type],pad=1;ctx.globalAlpha=alpha;ctx.shadowColor=color.glow;ctx.shadowBlur=8;
+            ctx.fillStyle=color.dark;ctx.fillRect(px+pad,py+pad,size-pad*2,size-pad*2);
+            const ip=2;ctx.fillStyle=color.main;ctx.fillRect(px+ip,py+ip,size-ip*2,size-ip*2);
+            ctx.fillStyle='rgba(255,255,255,0.15)';ctx.fillRect(px+ip,py+ip,size-ip*2,1);ctx.shadowBlur=0;ctx.globalAlpha=1;
+        }
+
+        gameLoop(ts){
+            const dt=ts-this.lastTime;this.lastTime=ts;
+            if(!this.gameOver){if(!this.paused)this.update(ts,dt);this.render();}
+            else{this.particles.update();this.render();}
+            requestAnimationFrame(t=>this.gameLoop(t));
+        }
+    }
+
+    const game = new TetrisGame();
+    </script>
+</body>
+</html>
